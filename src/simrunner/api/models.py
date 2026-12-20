@@ -5,11 +5,12 @@ from typing import Annotated, Literal
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .config import MAX_OUTPUTS, MAX_PARTS, NAME_PATTERN
+from simrunner.calculations import Stat
+from simrunner.config import settings
+
+NAME_PATTERN = r"^[A-Za-z0-9_-]+$"  # names go into blob paths, so this blocks "..", "/", etc.
 
 Attribute = Literal["pressure", "velocity"]
-Stat = Literal["min", "max", "average", "median", "p95"]
-
 UserId = Annotated[str, Path(pattern=NAME_PATTERN, description="user id, e.g. 0")]
 Simulation = Annotated[str, Path(pattern=NAME_PATTERN, description="simulation name, e.g. dambreak")]
 
@@ -22,14 +23,16 @@ class StatsQuery(BaseModel):
     attribute: Attribute
     stat: Stat
     outputs: list[Annotated[int, Field(ge=0)]] = Field(
-        min_length=1, max_length=MAX_OUTPUTS, description="output numbers, e.g. 0,1,2"
+        min_length=1, max_length=settings.max_outputs, description="output numbers, e.g. 0,1,2"
     )
-    parts: list[str] = Field(min_length=1, max_length=MAX_PARTS, description="part names, e.g. housing,obstacle")
+    parts: list[str] = Field(
+        min_length=1, max_length=settings.max_parts, description="part names, e.g. housing,obstacle"
+    )
 
     @field_validator("outputs", "parts", mode="before")
     @classmethod
-    def split_commas(cls, value):
-        values = [value] if isinstance(value, str) else value
+    def split_commas(cls, value: object) -> list[str]:
+        values = value if isinstance(value, list) else [value]
         return [item.strip() for v in values for item in str(v).split(",") if item.strip()]
 
     @field_validator("outputs")

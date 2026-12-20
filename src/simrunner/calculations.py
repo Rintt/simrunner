@@ -1,10 +1,15 @@
 """The statistics the API offers, as pure functions (no network, no database)."""
 
+from collections.abc import Callable
+from typing import Any, Literal
+
 import numpy as np
+from numpy.typing import NDArray
 
-from simrunner.models import Stat
+Stat = Literal["min", "max", "average", "median", "p95"]
+Values = NDArray[np.float64]
 
-STATS = {
+STATS: dict[Stat, Callable[[Values], Any]] = {
     "min": np.min,
     "max": np.max,
     "average": np.mean,
@@ -13,12 +18,12 @@ STATS = {
 }
 
 
-def per_particle_values(array: np.ndarray) -> np.ndarray:
+def per_particle_values(array: Values) -> Values:
     """One number per particle: vectors (N, 3) become their magnitude, scalars (N,) stay as they are."""
     return np.linalg.norm(array, axis=1) if array.ndim == 2 else array
 
 
-def compute_statistic(arrays: list[np.ndarray], stat: Stat) -> tuple[float, int]:
+def compute_statistic(arrays: list[Values], stat: Stat) -> tuple[float, int]:
     """Pool the arrays of all selected outputs and parts, then compute one statistic over every particle.
 
     Pooling, rather than averaging per-part results, weights every particle equally.

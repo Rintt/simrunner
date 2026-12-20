@@ -6,7 +6,8 @@ class Settings(BaseSettings):
 
     container_url: str = "https://divepublic.blob.core.windows.net/divers-license"
     timeout_seconds: int = 60
-    max_outputs: int = 20
+    max_outputs: int = 20  # every requested output is loaded into memory, so cap it per request
+    max_parts: int = 10
 
 
 settings = Settings()
