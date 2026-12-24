@@ -1,6 +1,8 @@
 """The API contract: request and response models, validated by Pydantic and shown in /docs."""
 
-from typing import Annotated, Literal
+import uuid
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -59,3 +61,22 @@ class StatsResponse(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"]
+
+
+class JobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # allows building it from a Job object
+
+    id: uuid.UUID
+    simulation_id: int
+    status: str
+    parameters: dict[str, Any]
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class JobCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelled field is an error, not silently ignored
+
+    simulation_id: int
+    parameters: dict[str, Any] = Field(default_factory=dict, examples=[{"resolution": 0.01, "end_time": 2.5}])

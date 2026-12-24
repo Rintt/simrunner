@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     timeout_seconds: int = 60
     max_outputs: int = 20  # every requested output is loaded into memory, so cap it per request
     max_parts: int = 10
+    database_url: str = "postgresql+asyncpg://postgres:dev@localhost:5432/simrunner"
 
 
 settings = Settings()

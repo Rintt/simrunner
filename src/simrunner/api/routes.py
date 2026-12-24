@@ -1,11 +1,17 @@
 """HTTP routes. They parse the request, call the service, and return a response model."""
 
+import uuid
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from simrunner.api.models import Health, Simulation, StatsQuery, StatsResponse, UserId
+from simrunner.api.models import Health, JobCreate, JobResponse, Simulation, StatsQuery, StatsResponse, UserId
+from simrunner.errors import NotFound
+from simrunner.services.jobs import JobService
 from simrunner.services.stats import StatsService
+from simrunner.storage.jobs import JobRepository
 
 router = APIRouter()
 
@@ -55,3 +61,28 @@ async def get_statistic(
         count=count,
         value=value,
     )
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.sessions() as session:
+        yield session
+
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+@router.get("/jobs/{job_id}")
+async def get_job(job_id: uuid.UUID, session: Session) -> JobResponse:
+    job = await JobRepository(session).get(job_id)
+    if job is None:
+        raise NotFound(f"job {job_id} not found")
+    return JobResponse.model_validate(job)
+
+
+@router.post("/jobs", status_code=201)
+async def create_job(body: JobCreate, session: Session) -> JobResponse:
+    # TODO 1: create the job with JobService(session), using body.simulation_id and body.parameters
+    job_service = JobService(session)
+    job = await job_service.create(body.simulation_id, body.parameters)
+    # TODO 2: return it as a JobResponse, exactly as get_job does
+    return JobResponse.model_validate(job)

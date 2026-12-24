@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from simrunner.api.routes import router
 from simrunner.config import settings
@@ -16,10 +17,13 @@ from simrunner.storage.blob import AzureBlobStore
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = create_async_engine(settings.database_url)  # new
+    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)  # new
     async with httpx.AsyncClient(timeout=settings.timeout_seconds) as client:  # one client, one connection pool
         app.state.stats = StatsService(AzureBlobStore(client, settings.container_url))
         yield  # the app runs here
     # leaving the "async with" closes the client and its connections
+    await engine.dispose()  # new
 
 
 app = FastAPI(title="SimRunner", lifespan=lifespan)
